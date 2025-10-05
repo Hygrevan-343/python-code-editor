@@ -1,0 +1,2 @@
+# This file ensures the downloads directory is tracked by Git
+# Generated reports will be saved here but excluded via .gitignore

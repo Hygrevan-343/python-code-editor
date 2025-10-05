@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Code Editor with Automated Analysis</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Top Menu Bar - Main Controls -->
+        <div class="menu-bar">
+            <div class="file-tab">
+                <span class="tab-name">main.py</span>
+            </div>
+            <div class="controls">
+                <button id="runBtn" class="control-btn run-btn">Run</button>
+                <button id="generateReportBtn" class="control-btn report-btn">Generate Report</button>
+                <button id="clearBtn" class="control-btn">Clear</button>
+                <button id="copyBtn" class="control-btn">Copy</button>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="content">
+            <!-- Left Panel - Code Editor -->
+            <div class="editor-panel">
+                <div class="editor-container">
+                    <div class="line-numbers" id="lineNumbers">1</div>
+                    <div class="code-editor">
+                        <textarea 
+                            id="codeEditor" 
+                            placeholder="# Type your Python code here...
+# Click 'Generate Report' for automated analysis using Formal Language & Automata Theory"
+                            spellcheck="false"
+                        ></textarea>
+                        <div id="syntaxHighlight" class="syntax-highlight"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Output -->
+            <div class="output-panel">
+                <div class="output-header">
+                    <span>Output</span>
+                    <button id="clearOutputBtn" class="clear-output-btn">Clear</button>
+                </div>
+                <div class="output-content">
+                    <!-- Program Output -->
+                    <div class="output-section">
+                        <h4>Program Output:</h4>
+                        <pre id="programOutput" class="output-text"></pre>
+                    </div>
+
+                    <!-- Errors -->
+                    <div class="error-section" id="errorSection" style="display: none;">
+                        <h4>Errors:</h4>
+                        <pre id="errorOutput" class="error-text"></pre>
+                    </div>
+
+                    <!-- Lexical Analysis -->
+                    <div class="analysis-section">
+                        <h4>Lexical Analysis:</h4>
+                        <div class="tokens-container">
+                            <h5>Tokens:</h5>
+                            <div id="tokensOutput" class="tokens-grid"></div>
+                        </div>
+                        
+                        <div class="automata-container">
+                            <h5>Automata State Transitions:</h5>
+                            <div id="automataOutput" class="automata-log"></div>
+                        </div>
+                    </div>
+
+                    <!-- Parse Tree -->
+                    <div class="parse-section">
+                        <h4>Parse Tree:</h4>
+                        <div id="parseTreeOutput" class="parse-tree"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Processing...</div>
+        </div>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Python Web Code Editor with Automated Analysis
+# Core web framework requirements
+
+Flask==2.3.3
+Flask-CORS==4.0.0
+
+# Note: OCR-related packages removed (Pillow, easyocr, opencv-python, torch, torchvision)
+# as OCR functionality has been removed from the application.
+# 
+# The application now focuses on:
+# - Web-based Python code editing
+# - Real-time syntax highlighting  
+# - Sandboxed code execution
+# - Automated code analysis using Formal Language & Automata Theory
+# - Intelligent Markdown report generation
