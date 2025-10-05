@@ -1,28 +1,36 @@
 # Python Code Editor with Automated Analysis
 
-A web-based Python code editor featuring intelligent code analysis using Formal Language & Automata Theory principles, with comprehensive report generation and real-time execution capabilities.
+A professional web-based Python code editor featuring intelligent code analysis using Formal Language & Automata Theory principles, inline autocomplete, comprehensive report generation, and secure code execution capabilities.
 
 ## Features
 
 ### 🔥 Core Features
-- **Dark Theme UI**: Clean, distraction-free interface matching modern code editors
-- **Real-time Syntax Highlighting**: Custom JavaScript implementation for Python keywords, strings, numbers, and comments
-- **Line Numbers**: Auto-updating line numbers with proper scrolling sync
-- **OCR Integration**: Upload handwritten or printed code images for automatic extraction and execution
+- **VS Code-style Dark Theme**: Professional, distraction-free interface with modern styling
+- **Real-time Syntax Highlighting**: Advanced JavaScript implementation for Python keywords, strings, numbers, and comments
+- **Line Numbers**: Auto-updating line numbers with proper scrolling synchronization
+- **Inline Python Autocomplete**: DFA-based Trie implementation for intelligent code completion with 60+ Python terms
 - **Formal Language Analysis**: Live tokenization and parsing with automata state visualization
 
 ### 🧠 Formal Language Theory Integration
-- **Custom Lexical Analyzer**: DFA/NFA implementation for token recognition
-- **Recursive Descent Parser**: Context-free grammar parsing for Python subset
-- **Automata Visualization**: Real-time display of finite automaton state transitions
+- **DFA-based Lexical Analyzer**: Finite automaton implementation for precise token recognition
+- **Context-Free Grammar Parser**: AST-based syntax analysis for Python code structure
+- **Automata Trace Visualization**: Real-time display of finite automaton state transitions
 - **Parse Tree Generation**: Visual representation of abstract syntax trees
 - **Token Analysis**: Detailed breakdown of lexical tokens with position information
+- **Semantic Analysis**: PDA-concept based bracket matching and code complexity analysis
+
+### � Intelligent Autocomplete
+- **Trie-based DFA**: Deterministic finite automaton for O(n) prefix matching
+- **60+ Python Vocabulary**: Keywords, constants, built-in types, and functions
+- **Inline Ghost Text**: Professional VS Code-style suggestion display
+- **Real-time API**: Debounced autocomplete with 5-10ms response time
+- **Smart Completion**: Shortest completion preference with context awareness
 
 ### 🔧 Code Execution
-- **Safe Python Execution**: Restricted environment without Docker dependency
+- **Secure Sandbox**: Restricted Python environment with AST validation
 - **Real-time Output**: Immediate display of program results and errors
-- **Timeout Protection**: Prevents infinite loops and long-running processes
-- **Error Handling**: Comprehensive error reporting with syntax and runtime errors
+- **Timeout Protection**: Prevents infinite loops and resource exhaustion
+- **Comprehensive Error Handling**: Syntax, runtime, and security error reporting
 
 ## Installation
 

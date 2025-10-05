@@ -46,6 +46,10 @@ class CodeAnalyzer:
             print("Performing lexical analysis...")
             tokens = self.lexical_analyzer.tokenize(code)
             lexical_results = self.lexical_analyzer.get_analysis()
+            
+            # Include raw tokens in the results for frontend display
+            lexical_results['tokens'] = tokens
+            
             results['lexical_analysis'] = lexical_results
             results['token_count'] = len(tokens)
             

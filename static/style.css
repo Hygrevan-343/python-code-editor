@@ -1,5 +1,5 @@
-/* Dark Theme CSS for Python Code Editor with Automated Analysis
-   VS Code-inspired design with real-time syntax highlighting */
+/* Dark Theme CSS for Python Code Editor with Automated Analysis & Inline Autocomplete
+   VS Code-inspired design with real-time syntax highlighting and DFA-based autocomplete */
 
 * {
     margin: 0;
@@ -424,3 +424,5 @@ body {
         padding: 4px 8px;
     }
 }
+
+

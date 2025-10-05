@@ -1,10 +1,16 @@
 """
-Python Web Code Editor with Automated Analysis
-Flask application providing a web-based Python code editor with:
-- Real-time syntax highlighting
-- Sandboxed code execution with detailed output
-- Automated code analysis using Formal Language & Automata Theory
-- Intelligent report generation in Markdown format
+Python Web Code Editor with Automated Analysis & Inline Autocomplete
+Flask application providing a professional web-based Python code editor with:
+- VS Code-style dark theme with real-time syntax highlighting
+- Inline Python autocomplete using DFA-based Trie implementation (60+ terms)
+- Secure sandboxed code execution with AST validation and timeout protection
+- Comprehensive code analysis using Formal Language & Automata Theory:
+  * DFA-based lexical analysis with token recognition
+  * Context-Free Grammar parsing via Python AST
+  * Semantic analysis with PDA concepts for bracket matching
+  * Automata state transition visualization
+- Intelligent Markdown report generation with detailed analysis
+- RESTful API endpoints for code execution and autocomplete functionality
 """
 
 from flask import Flask, render_template, request, jsonify, send_file
@@ -17,21 +23,13 @@ import ast
 import time
 import threading
 import traceback
-import base64
-from PIL import Image
-import re
-import json
 import builtins
-
-# Legacy lexer modules (for reference)
-# Note: These are kept for backward compatibility but core analysis 
-# is now performed by the new analyzer package
-
-from lexer.simple_tokenizer import SimplePythonLexer as PythonLexer
-from lexer.simple_parser import SimplePythonParser
 
 # Import the comprehensive analyzer system using Formal Language & Automata Theory
 from analyzer import CodeAnalyzer
+
+# Import autocomplete system
+from autocomplete import get_autocomplete_trie
 
 app = Flask(__name__)
 CORS(app)
@@ -60,7 +58,6 @@ def index():
 @app.route('/api/test', methods=['GET'])
 def test_api():
     """Test endpoint to verify API is working"""
-    print("=== Test API called ===")
     return jsonify({'status': 'API is working', 'success': True})
 
 @app.route('/api/generate-report', methods=['POST'])
@@ -75,9 +72,6 @@ def generate_report():
                 'success': False,
                 'error': 'No code provided for analysis'
             })
-        
-        print("=== API /generate-report called ===")
-        print(f"Code length: {len(code)} characters")
         
         # Generate comprehensive analysis report with automatic cleanup of old reports
         success, result = code_analyzer.generate_report(code, "code_analysis")
@@ -130,17 +124,44 @@ def download_file(filename):
         print(f"Error serving file {filename}: {e}")
         return "Error serving file", 500
 
+@app.route('/api/autocomplete', methods=['GET'])
+def autocomplete():
+    """
+    Provide Python keyword/constant autocompletion using Trie-based DFA
+    Returns the shortest completion with alphabetical tie-breaking
+    """
+    try:
+        prefix = request.args.get('prefix', '').strip()
+        
+        if not prefix:
+            return jsonify({'suggestion': None})
+        
+        # Get the autocomplete trie instance
+        trie = get_autocomplete_trie()
+        
+        # Find the best suggestion using DFA traversal
+        suggestion = trie.suggest_completion(prefix)
+        
+        return jsonify({
+            'suggestion': suggestion,
+            'prefix': prefix
+        })
+        
+    except Exception as e:
+        print(f"Error in autocomplete: {e}")
+        return jsonify({
+            'suggestion': None,
+            'error': str(e)
+        }), 500
+
 @app.route('/api/run', methods=['POST'])
 def run_code():
     """Execute Python code in sandboxed environment with detailed output and lexical analysis"""
     try:
-        print("=== API /run called ===")
         data = request.get_json()
         code = data.get('code', '')
-        print(f"Received code: {repr(code[:100])}...")
         
         if not code.strip():
-            print("No code provided")
             return jsonify({
                 'success': False,
                 'output': '',
@@ -150,35 +171,56 @@ def run_code():
                 'automata_states': []
             })
         
-        print("Starting lexical analysis...")
-        # Lexical Analysis
-        lexer = PythonLexer()
-        tokens = lexer.tokenize(code)
-        print(f"Generated {len(tokens)} tokens")
-        automata_states = lexer.get_automata_states()
-        print(f"Generated {len(automata_states)} automata states")
+        # Use the comprehensive analyzer for lexical analysis
+        analysis_success, analysis_results = code_analyzer.analyze_code(code)
         
-        print("Starting parsing...")
-        # Simple parsing (much faster)
-        parser = SimplePythonParser()
-        parse_result = parser.parse(tokens)
-        print(f"Parse result success: {parse_result.get('success', False)}")
+        if not analysis_success:
+            return jsonify({
+                'success': False,
+                'output': '',
+                'error': f"Analysis error: {analysis_results.get('error')}",
+                'tokens': [],
+                'parse_tree': {},
+                'automata_states': []
+            })
         
-        print("Starting code execution...")
+        # Extract results from analysis
+        lexical_analysis = analysis_results.get('lexical_analysis', {})
+        syntax_analysis = analysis_results.get('syntax_analysis', {})
+        
         # Code Execution in restricted environment
         execution_result = execute_code_safely(code)
-        print(f"Execution output: {repr(execution_result['output'])}")
-        print(f"Execution error: {repr(execution_result['error'])}")
+        
+        # Format tokens for frontend display
+        formatted_tokens = []
+        if 'tokens' in lexical_analysis:
+            for token in lexical_analysis['tokens']:
+                formatted_tokens.append({
+                    'type': token.type.value if hasattr(token, 'type') else str(token.get('type', 'UNKNOWN')),
+                    'value': token.value if hasattr(token, 'value') else str(token.get('value', '')),
+                    'line': token.line if hasattr(token, 'line') else token.get('line', 1),
+                    'column': token.column if hasattr(token, 'column') else token.get('column', 1)
+                })
+        
+        # Format automata states for frontend display
+        formatted_automata = lexical_analysis.get('automata_analysis', [])
+        
+        # Format parse tree for frontend display
+        parse_tree_result = {
+            'success': not syntax_analysis.get('has_syntax_errors', False),
+            'error': 'Syntax errors detected' if syntax_analysis.get('has_syntax_errors', False) else None,
+            'ast': syntax_analysis.get('ast_summary', {}),
+            'parse_log': []  # Could add parsing steps here if needed
+        }
         
         response_data = {
             'success': True,
             'output': execution_result['output'],
             'error': execution_result['error'],
-            'tokens': [{'type': t.type.value, 'value': t.value, 'line': t.line, 'column': t.column} for t in tokens],
-            'parse_tree': parse_result,
-            'automata_states': automata_states
+            'tokens': formatted_tokens,
+            'parse_tree': parse_tree_result,
+            'automata_states': formatted_automata
         }
-        print("Sending response...")
         return jsonify(response_data)
         
     except Exception as e:
@@ -196,8 +238,6 @@ def run_code():
 
 def execute_code_safely(code):
     """Execute Python code in a restricted environment"""
-    print(f"=== execute_code_safely called ===")
-    print(f"Code to execute: {repr(code)}")
     
     # Create restricted globals - remove dangerous builtins
     safe_builtins = {

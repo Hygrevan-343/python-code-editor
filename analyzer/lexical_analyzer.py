@@ -223,13 +223,40 @@ class LexicalAnalyzer:
             'operator_count': len(operators),
             'number_count': len(numbers),
             'string_count': len(strings),
-            'automata_analysis': self.automata_traces[:5]  # Show first 5 DFA traces
+            'automata_analysis': self._convert_traces_to_states()[:20]  # Show first 20 state transitions
         }
     
     def get_tokens_by_type(self, token_type: TokenType) -> List[Token]:
         """Get all tokens of a specific type"""
         return [token for token in self.tokens if token.type == token_type]
     
+    def _convert_traces_to_states(self) -> List[Dict[str, Any]]:
+        """Convert DFA traces to simple state transitions for frontend display"""
+        states = []
+        state_counter = 0
+        
+        for trace in self.automata_traces:
+            token = trace.get('token', '')
+            token_type = trace.get('type', 'UNKNOWN')
+            accepted = trace.get('accepted', False)
+            
+            # Generate simple state transitions for each character in the token
+            for i, char in enumerate(token):
+                states.append({
+                    'state_id': state_counter,
+                    'input_char': char,
+                    'next_state': state_counter + 1,
+                    'is_accepting': i == len(token) - 1 and accepted,
+                    'token_type': token_type
+                })
+                state_counter += 1
+            
+            # Add final transition to reset state
+            if token:
+                state_counter += 1
+                
+        return states
+
     def demonstrate_dfa(self, identifier: str) -> Dict[str, Any]:
         """Demonstrate DFA processing for a specific identifier"""
         is_valid, trace = self.identifier_dfa.process_string(identifier)

@@ -110,10 +110,61 @@ class SyntaxAnalyzer:
             'control_flow_analysis': structure_analysis,
             'function_analysis': self._analyze_functions(),
             'class_analysis': self._analyze_classes(),
-            'complexity_metrics': complexity_analysis
+            'complexity_metrics': complexity_analysis,
+            'ast_summary': self._create_ast_summary()
         })
         
         return self.analysis_results
+    
+    def _create_ast_summary(self) -> Dict[str, Any]:
+        """Create a simplified AST representation for frontend display"""
+        if not self.ast_tree:
+            return {}
+        
+        def ast_node_to_dict(node: ast.AST) -> Dict[str, Any]:
+            """Convert AST node to dictionary representation"""
+            result = {
+                'type': type(node).__name__,
+                'value': None,
+                'children': []
+            }
+            
+            # Add specific values for different node types
+            if isinstance(node, ast.Name):
+                result['value'] = node.id
+            elif isinstance(node, ast.Constant):
+                result['value'] = repr(node.value)
+            elif isinstance(node, ast.FunctionDef):
+                result['value'] = node.name
+            elif isinstance(node, ast.ClassDef):
+                result['value'] = node.name
+            elif isinstance(node, ast.Attribute):
+                result['value'] = node.attr
+            elif isinstance(node, ast.BinOp):
+                op_map = {
+                    ast.Add: '+', ast.Sub: '-', ast.Mult: '*', ast.Div: '/',
+                    ast.Mod: '%', ast.Pow: '**', ast.FloorDiv: '//'
+                }
+                result['value'] = op_map.get(type(node.op), str(type(node.op).__name__))
+            elif isinstance(node, ast.UnaryOp):
+                op_map = {ast.UAdd: '+', ast.USub: '-', ast.Not: 'not', ast.Invert: '~'}
+                result['value'] = op_map.get(type(node.op), str(type(node.op).__name__))
+            elif isinstance(node, ast.Compare):
+                if node.ops:
+                    op_map = {
+                        ast.Eq: '==', ast.NotEq: '!=', ast.Lt: '<', ast.LtE: '<=',
+                        ast.Gt: '>', ast.GtE: '>=', ast.Is: 'is', ast.IsNot: 'is not',
+                        ast.In: 'in', ast.NotIn: 'not in'
+                    }
+                    result['value'] = op_map.get(type(node.ops[0]), str(type(node.ops[0]).__name__))
+            
+            # Process children (limit depth to avoid too much data)
+            for child in ast.iter_child_nodes(node):
+                result['children'].append(ast_node_to_dict(child))
+            
+            return result
+        
+        return ast_node_to_dict(self.ast_tree)
     
     def _walk_ast(self, node: ast.AST, depth: int = 0):
         """Walk AST and collect node information"""

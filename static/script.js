@@ -1,5 +1,5 @@
-// Python Code Editor with Automated Analysis
-// Frontend JavaScript for real-time syntax highlighting, code execution, and report generation
+// Python Code Editor with Automated Analysis & Inline Autocomplete
+// Frontend JavaScript for real-time syntax highlighting, DFA-based autocomplete, code execution, and comprehensive report generation
 
 class PythonCodeEditor {
     constructor() {
@@ -37,11 +37,18 @@ class PythonCodeEditor {
         this.highlightDebounceTimer = null;
         this.lastHighlightedContent = '';
         
+        // Autocomplete state
+        this.autocompleteDebounceTimer = null;
+        this.currentSuggestion = null;
+        this.suggestionElement = null;
+        this.autocompleteEnabled = true;
+        
         this.init();
     }
     
     init() {
         this.setupEventListeners();
+        this.setupAutocomplete();
         this.updateLineNumbers();
         this.applySyntaxHighlighting();
         
@@ -63,15 +70,28 @@ print(f"5 + 3 * 2 = {result}")`;
     setupEventListeners() {
         // Code editor events for real-time syntax highlighting and line numbering
         this.codeEditor.addEventListener('input', () => {
-            console.log('Editor input event triggered');
             this.updateLineNumbers();
             this.applySyntaxHighlighting();
+            
+            // Debounced autocomplete update
+            clearTimeout(this.autocompleteDebounceTimer);
+            this.autocompleteDebounceTimer = setTimeout(() => {
+                this.updateAutocomplete();
+            }, 50); // 50ms debounce as specified
         });
         
         this.codeEditor.addEventListener('scroll', () => {
             this.syntaxHighlight.scrollTop = this.codeEditor.scrollTop;
             this.syntaxHighlight.scrollLeft = this.codeEditor.scrollLeft;
             this.lineNumbers.scrollTop = this.codeEditor.scrollTop;
+            
+            // Reposition autocomplete suggestion on scroll
+            if (this.currentSuggestion) {
+                const token = this.getCurrentToken();
+                if (token) {
+                    this.positionSuggestion(token);
+                }
+            }
         });
         
         this.codeEditor.addEventListener('keydown', (e) => {
@@ -114,10 +134,212 @@ print(f"5 + 3 * 2 = {result}")`;
         });
     }
     
+    setupAutocomplete() {
+        // Create suggestion element positioned exactly like syntax highlighter
+        this.suggestionElement = document.createElement('span');
+        this.suggestionElement.className = 'autocomplete-suggestion';
+        this.suggestionElement.style.position = 'absolute';
+        this.suggestionElement.style.top = '0';
+        this.suggestionElement.style.left = '0';
+        this.suggestionElement.style.padding = '10px';
+        this.suggestionElement.style.pointerEvents = 'none';
+        this.suggestionElement.style.color = '#666';
+        this.suggestionElement.style.fontFamily = 'Consolas, Monaco, "Courier New", monospace';
+        this.suggestionElement.style.fontSize = '14px';
+        this.suggestionElement.style.lineHeight = '18px';
+        this.suggestionElement.style.zIndex = '4';
+        this.suggestionElement.style.whiteSpace = 'pre';
+        this.suggestionElement.style.opacity = '0.6';
+        this.suggestionElement.style.overflow = 'hidden';
+        
+        // Add to the same container as the code editor and syntax highlighter
+        this.codeEditor.parentElement.appendChild(this.suggestionElement);
+    }
+    
+    async requestAutocomplete(prefix) {
+        if (!prefix || prefix.length === 0) {
+            return null;
+        }
+        
+        try {
+            const response = await fetch(`/api/autocomplete?prefix=${encodeURIComponent(prefix)}`);
+            const data = await response.json();
+            return data.suggestion;
+        } catch (error) {
+            console.error('Autocomplete request failed:', error);
+            return null;
+        }
+    }
+    
+    getCurrentToken() {
+        const text = this.codeEditor.value;
+        const cursorPos = this.codeEditor.selectionStart;
+        
+        // Find the start of the current token (letters/underscores only)
+        let tokenStart = cursorPos;
+        while (tokenStart > 0) {
+            const char = text[tokenStart - 1];
+            if (!char.match(/[a-zA-Z_]/)) {
+                break;
+            }
+            tokenStart--;
+        }
+        
+        // Check if cursor is at the end of the token
+        if (cursorPos < text.length && text[cursorPos].match(/[a-zA-Z0-9_]/)) {
+            return null; // Cursor is not at token end
+        }
+        
+        const token = text.substring(tokenStart, cursorPos);
+        
+        // Validate token (must start with letter or underscore, no digits)
+        if (!token || !token.match(/^[a-zA-Z_][a-zA-Z0-9_]*$/)) {
+            return null;
+        }
+        
+        return {
+            text: token,
+            start: tokenStart,
+            end: cursorPos
+        };
+    }
+    
+    isInsideStringOrComment() {
+        const text = this.codeEditor.value;
+        const cursorPos = this.codeEditor.selectionStart;
+        
+        // Get the text up to cursor position
+        const textBeforeCursor = text.substring(0, cursorPos);
+        const lines = textBeforeCursor.split('\n');
+        const currentLineText = lines[lines.length - 1];
+        
+        // Check for comment (# to end of line)
+        const commentIndex = currentLineText.indexOf('#');
+        if (commentIndex !== -1) {
+            const cursorInLine = cursorPos - (textBeforeCursor.length - currentLineText.length);
+            if (cursorInLine > commentIndex) {
+                return true; // Inside comment
+            }
+        }
+        
+        // Simple string detection (basic implementation)
+        // Count unescaped quotes before cursor
+        let singleQuoteCount = 0;
+        let doubleQuoteCount = 0;
+        let inString = false;
+        
+        for (let i = 0; i < textBeforeCursor.length; i++) {
+            const char = textBeforeCursor[i];
+            const prevChar = i > 0 ? textBeforeCursor[i - 1] : '';
+            
+            if (char === "'" && prevChar !== '\\') {
+                singleQuoteCount++;
+            } else if (char === '"' && prevChar !== '\\') {
+                doubleQuoteCount++;
+            }
+        }
+        
+        // If odd number of quotes, we're inside a string
+        return (singleQuoteCount % 2 === 1) || (doubleQuoteCount % 2 === 1);
+    }
+    
+    positionSuggestion(token) {
+        if (!token || !this.suggestionElement) return;
+        
+        // Get the full editor content
+        const fullText = this.codeEditor.value;
+        const textBeforeToken = fullText.substring(0, token.end);
+        const textAfterToken = fullText.substring(token.end);
+        
+        // Create the content to show in the suggestion element
+        // This will be invisible text up to the cursor, then the visible suggestion
+        const invisibleText = textBeforeToken.replace(/./g, ' '); // Replace all chars with spaces
+        const suggestion = this.suggestionElement.textContent;
+        
+        // Set the content - invisible leading text + visible suggestion
+        this.suggestionElement.innerHTML = `<span style="color: transparent; user-select: none;">${invisibleText}</span><span style="color: #666;">${suggestion}</span>`;
+    }
+    
+    async updateAutocomplete() {
+        if (!this.autocompleteEnabled) {
+            this.clearSuggestion();
+            return;
+        }
+        
+        // Check if we're in a valid position for autocomplete
+        if (this.isInsideStringOrComment()) {
+            this.clearSuggestion();
+            return;
+        }
+        
+        const token = this.getCurrentToken();
+        if (!token) {
+            this.clearSuggestion();
+            return;
+        }
+        
+        // Request suggestion from server
+        const suggestion = await this.requestAutocomplete(token.text);
+        
+        if (suggestion && suggestion !== token.text) {
+            // Show the remaining part of the suggestion
+            const remainingSuffix = suggestion.substring(token.text.length);
+            this.showSuggestion(remainingSuffix, token);
+        } else {
+            this.clearSuggestion();
+        }
+    }
+    
+    showSuggestion(suffix, token) {
+        if (!this.suggestionElement || !suffix) return;
+        
+        this.currentSuggestion = token.text + suffix;
+        this.suggestionElement.textContent = suffix; // Store the suffix for positioning
+        this.suggestionElement.style.display = 'block';
+        
+        // Position the suggestion using invisible text approach
+        this.positionSuggestion(token);
+    }
+    
+    clearSuggestion() {
+        if (this.suggestionElement) {
+            this.suggestionElement.style.display = 'none';
+            this.suggestionElement.textContent = '';
+        }
+        this.currentSuggestion = null;
+    }
+    
+    acceptSuggestion() {
+        if (!this.currentSuggestion) return false;
+        
+        const token = this.getCurrentToken();
+        if (!token) return false;
+        
+        // Replace the current token with the full suggestion
+        const text = this.codeEditor.value;
+        const newText = text.substring(0, token.start) + this.currentSuggestion + text.substring(token.end);
+        
+        this.codeEditor.value = newText;
+        this.codeEditor.selectionStart = this.codeEditor.selectionEnd = token.start + this.currentSuggestion.length;
+        
+        this.clearSuggestion();
+        this.updateLineNumbers();
+        this.applySyntaxHighlighting();
+        
+        return true;
+    }
+    
     handleKeyDown(e) {
-        // Tab key handling
+        // Tab key handling - check for autocomplete first
         if (e.key === 'Tab') {
             e.preventDefault();
+            
+            // Try to accept autocomplete suggestion
+            if (this.acceptSuggestion()) {
+                return; // Suggestion accepted, don't do regular tab
+            }
+            
+            // Regular tab indentation
             const start = this.codeEditor.selectionStart;
             const end = this.codeEditor.selectionEnd;
             
@@ -411,12 +633,9 @@ print(f"5 + 3 * 2 = {result}")`;
     }
     
     async runCode() {
-        console.log('=== runCode called ===');
         const code = this.codeEditor.value.trim();
-        console.log('Code to run:', code);
         
         if (!code) {
-            console.log('No code provided');
             this.showError('No code to run!');
             return;
         }
@@ -425,7 +644,6 @@ print(f"5 + 3 * 2 = {result}")`;
         this.clearOutput();
         
         try {
-            console.log('Sending POST request to /api/run');
             const response = await fetch('/api/run', {
                 method: 'POST',
                 headers: {
@@ -434,15 +652,11 @@ print(f"5 + 3 * 2 = {result}")`;
                 body: JSON.stringify({ code: code })
             });
             
-            console.log('Response status:', response.status);
             const result = await response.json();
-            console.log('Response data:', result);
             
             if (result.success) {
-                console.log('Success - displaying results');
                 this.displayResults(result);
             } else {
-                console.log('Error result:', result.error);
                 this.showError(result.error || 'Unknown error occurred');
             }
             
@@ -640,7 +854,6 @@ print(f"5 + 3 * 2 = {result}")`;
     }
     
     async generateReport() {
-        console.log('=== Generate Report called ===');
         const code = this.codeEditor.value.trim();
         
         if (!code) {
@@ -679,9 +892,6 @@ print(f"5 + 3 * 2 = {result}")`;
                 downloadLink.click();
                 document.body.removeChild(downloadLink);
                 
-                // Also log the result
-                console.log('Report generated:', result);
-                
             } else {
                 this.showError(`Report generation failed: ${result.error}`);
             }
@@ -714,11 +924,9 @@ print(f"5 + 3 * 2 = {result}")`;
     }
 
     async testAPI() {
-        console.log('=== Testing API connection ===');
         try {
             const response = await fetch('/api/test');
             const result = await response.json();
-            console.log('API test result:', result);
         } catch (error) {
             console.error('API test failed:', error);
         }
